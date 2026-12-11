@@ -1,0 +1,69 @@
+name: Release
+
+# Baut die App für macOS (Apple Silicon) und Windows und hängt sie an das Release.
+# Auslöser: ein Tag wie v0.1.0, oder von Hand (dann nur Build-Artefakte, kein Release).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Apple Silicon prüfen
+        run: test "$(uname -m)" = arm64
+      - run: pip install -r requirements.txt pyinstaller==6.22.2
+      - name: App bauen
+        run: |
+          pyinstaller --noconfirm --windowed --name "Kokon Musik" \
+            --icon build/icon.icns --add-data "web:web" \
+            --osx-bundle-identifier io.github.sebmue78.kokonmusik app.py
+          codesign --force --deep --sign - "dist/Kokon Musik.app"
+      - name: DMG erstellen
+        run: |
+          mkdir dmg && cp -R "dist/Kokon Musik.app" dmg/ && ln -s /Applications dmg/Programme
+          hdiutil create -volname "Kokon Musik" -srcfolder dmg -ov -format UDZO Kokon-Musik-macOS-AppleSilicon.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: Kokon-Musik-macOS-AppleSilicon.dmg
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller==6.22.2
+      - name: App bauen
+        run: pyinstaller --noconfirm --windowed --onefile --name "Kokon-Musik-Windows-x64" --icon build/icon.ico --add-data "web;web" app.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/Kokon-Musik-Windows-x64.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - name: Release anlegen und Dateien hochladen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "Kokon Musik $GITHUB_REF_NAME" \
+            --notes-file .github/release-notes.md \
+            out/macos/Kokon-Musik-macOS-AppleSilicon.dmg out/windows/Kokon-Musik-Windows-x64.exe
