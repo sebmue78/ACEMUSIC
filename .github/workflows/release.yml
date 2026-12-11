@@ -1,11 +1,17 @@
 name: Release
 
 # Baut die App für macOS (Apple Silicon) und Windows und hängt sie an das Release.
-# Auslöser: ein Tag wie v0.1.0, oder von Hand (dann nur Build-Artefakte, kein Release).
+# Auslöser: ein Tag wie v0.1.0, oder von Hand unter Actions → Release → Run workflow.
+# Von Hand mit einer Version (z. B. v0.1.0) entsteht das Release samt Tag; ohne Version nur ein Testbuild.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version für das Release, z. B. v0.1.0 (leer = nur bauen)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -52,7 +58,7 @@ jobs:
           path: dist/Kokon-Musik-Windows-x64.exe
 
   release:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || inputs.version != ''
     needs: [macos, windows]
     runs-on: ubuntu-latest
     steps:
@@ -63,7 +69,8 @@ jobs:
       - name: Release anlegen und Dateien hochladen
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.version || github.ref_name }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "Kokon Musik $GITHUB_REF_NAME" \
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Kokon Musik $TAG" \
             --notes-file .github/release-notes.md \
             out/macos/Kokon-Musik-macOS-AppleSilicon.dmg out/windows/Kokon-Musik-Windows-x64.exe

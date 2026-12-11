@@ -56,7 +56,7 @@ pip install -r requirements.txt
 python app.py              # eigenes Fenster (pywebview); ohne pywebview öffnet sich der Browser
 ```
 
-Ein Release entsteht, wenn ein Tag `v*` gepusht wird: `.github/workflows/release.yml` baut die macOS- und die Windows-App mit PyInstaller und hängt sie an.
+Ein Release entsteht unter Actions → Release → Run workflow mit einer Version wie `v0.2.0` (oder durch Pushen eines Tags `v*`): `.github/workflows/release.yml` baut die macOS- und die Windows-App mit PyInstaller und hängt sie an.
 
 ## Lizenz und Dank
 
